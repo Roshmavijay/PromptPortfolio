@@ -1,0 +1,2372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PromptEval — PE Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@300;400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <style>
+    /* ── Reset & Root ─────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      /* Canvas */
+      --bg:       #0b0c0f;
+      --surface:  #111318;
+      --card:     #17191f;
+      --card2:    #1c1e26;
+      --border:   #252830;
+      --border2:  #1e2028;
+
+      /* Accent A — electric lime (prompt A) */
+      --a:        #b4f04d;
+      --a-dim:    #7fb83a;
+      --a-bg:     rgba(180, 240, 77, 0.07);
+      --a-border: rgba(180, 240, 77, 0.2);
+
+      /* Accent B — teal (prompt B) */
+      --b:        #36e8d0;
+      --b-dim:    #26b09d;
+      --b-bg:     rgba(54, 232, 208, 0.07);
+      --b-border: rgba(54, 232, 208, 0.2);
+
+      /* Status */
+      --ok:       #4ade80;
+      --ok-bg:    rgba(74, 222, 128, 0.08);
+      --warn:     #facc15;
+      --err:      #f87171;
+      --err-bg:   rgba(248, 113, 113, 0.08);
+
+      /* Text */
+      --t1:       #f0f0f2;
+      --t2:       #9a9cb0;
+      --t3:       #555770;
+      --t4:       #2e3044;
+
+      /* Type */
+      --font-ui:  'Onest', system-ui, sans-serif;
+      --font-mono:'JetBrains Mono', 'Courier New', monospace;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--t1);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      /* Dot grid background */
+      background-image: radial-gradient(circle, var(--border2) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* ── Scrollbar ─────────────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--t3); }
+
+    /* ── Keyframes ─────────────────────────────────────────────────────── */
+    @keyframes spin   { to { transform: rotate(360deg); } }
+    @keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes pulse  { 0%,100%{ opacity:1; } 50%{ opacity:0.4; } }
+
+    /* ── Typography utils ──────────────────────────────────────────────── */
+    .mono    { font-family: var(--font-mono); }
+    .label   { font-size: 11px; font-weight: 600; letter-spacing: 0.7px; text-transform: uppercase; color: var(--t3); }
+    .muted   { color: var(--t2); }
+
+    /* ── Header ─────────────────────────────────────────────────────────── */
+    #header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      height: 54px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+
+    #logo {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    #logo-mark {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--t1);
+      letter-spacing: -0.5px;
+    }
+
+    #logo-mark span { color: var(--a); }
+
+    #logo-sub {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--t3);
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+
+    #header-divider {
+      width: 1px;
+      height: 28px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    /* ── Per-pane settings row ─────────────────────────────────────────── */
+    .pane-settings {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      flex-wrap: wrap;
+      padding: 6px 10px;
+      background: var(--card2);
+      border: 1px solid var(--border2);
+      border-radius: 7px;
+    }
+
+    .ps-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 10px 0 0;
+      flex-shrink: 0;
+    }
+
+    .ps-group + .ps-group {
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+    }
+
+    .ps-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--t3);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      white-space: nowrap;
+    }
+
+    select.ps-select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--t1);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 6px;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    select.ps-select-a:focus { border-color: var(--a); }
+    select.ps-select-b:focus { border-color: var(--b); }
+
+    .ps-cost-badge {
+      font-size: 9px;
+      color: var(--t3);
+      font-family: var(--font-mono);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 5px;
+      white-space: nowrap;
+    }
+
+    .ps-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 64px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .ps-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: var(--a);
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    #temp-slider-b::-webkit-slider-thumb { background: var(--b); }
+    .ps-slider::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+    .ps-temp-display {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--a);
+      font-weight: 500;
+      min-width: 24px;
+    }
+    #temp-display-b { color: var(--b); }
+
+    input.ps-num {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--t1);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      padding: 4px 6px;
+      width: 68px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input.ps-num:focus { border-color: var(--a); }
+    #max-tokens-b:focus { border-color: var(--b); }
+
+    /* Identity chips in stats row */
+    .chip.model-chip { font-family: var(--font-ui); font-size: 10px; font-weight: 600; }
+    .chip.model-chip.a { color: var(--a); border-color: var(--a-border); background: var(--a-bg); }
+    .chip.model-chip.b { color: var(--b); border-color: var(--b-border); background: var(--b-bg); }
+    .chip.temp-chip { font-size: 10px; color: var(--t3); }
+
+    /* API key zone */
+    #api-zone {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-left: auto;
+    }
+
+    .key-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .key-provider-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .key-provider-dot.ant { background: var(--a); }
+    .key-provider-dot.oai { background: #74aa9c; }
+
+    /* Optgroup styling in model selects */
+    optgroup { color: var(--t3); font-size: 10px; font-weight: 600; }
+    option   { color: var(--t1); font-size: 11px; }
+
+    .key-input {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--t1);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 5px 9px;
+      width: 190px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .key-input:focus { border-color: var(--a); }
+
+    .key-toggle-btn { background:none; border:none; color:var(--t3); cursor:pointer; font-size:11px; padding:0 3px; }
+    .key-toggle-btn:hover { color: var(--a); }
+
+    .api-key-status {
+      font-size: 11px;
+      color: var(--t3);
+      white-space: nowrap;
+    }
+    .api-key-status.ok  { color: var(--ok); }
+    .api-key-status.err { color: var(--err); }
+
+    /* ── Buttons ──────────────────────────────────────────────────────── */
+    .btn {
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 13px;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+
+    .btn-ghost {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      color: var(--t2);
+    }
+    .btn-ghost:hover { border-color: var(--t2); color: var(--t1); }
+
+    .btn-run {
+      background: var(--a);
+      color: #0b0c0f;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 9px 22px;
+      border-radius: 8px;
+    }
+    .btn-run:hover:not(:disabled) { background: #c8ff5a; }
+
+
+    .btn-save {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      color: var(--t2);
+      padding: 5px 11px;
+      font-size: 11px;
+    }
+    .btn-save:hover { border-color: var(--a); color: var(--a); }
+
+    .btn-xs {
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 5px;
+    }
+
+    /* ── Main layout ─────────────────────────────────────────────────── */
+    #main {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 22px 28px 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* ── Panel base ───────────────────────────────────────────────────── */
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border2);
+    }
+
+    .panel-body { padding: 16px 18px; }
+
+    /* ── Two-col layout ─────────────────────────────────────────────── */
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .split-pane {
+      background: var(--card);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* ── Slot label chips ────────────────────────────────────────────── */
+    .slot-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .slot-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot-a { background: var(--a); box-shadow: 0 0 6px var(--a); }
+    .dot-b { background: var(--b); box-shadow: 0 0 6px var(--b); }
+
+    .slot-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--t1);
+    }
+
+    /* ── Technique tags ─────────────────────────────────────────────── */
+    .technique-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .tech-tag {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      color: var(--t3);
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 9px;
+      transition: all 0.15s;
+    }
+    .tech-tag:hover { border-color: var(--t2); color: var(--t2); }
+    .tech-tag.active-a { background: var(--a-bg); border-color: var(--a); color: var(--a); }
+    .tech-tag.active-b { background: var(--b-bg); border-color: var(--b); color: var(--b); }
+
+    /* ── Textarea ─────────────────────────────────────────────────────── */
+    textarea.prompt-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--t1);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.7;
+      padding: 11px 13px;
+      resize: vertical;
+      min-height: 150px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    textarea.prompt-input:focus { border-color: var(--a); }
+    textarea.prompt-input::placeholder { color: var(--t4); font-style: italic; }
+
+    textarea.prompt-input.side-b:focus { border-color: var(--b); }
+
+    .token-est {
+      font-size: 10px;
+      color: var(--t3);
+      font-family: var(--font-mono);
+      text-align: right;
+    }
+
+    /* User message area */
+    textarea.user-msg {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--t1);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.65;
+      padding: 11px 13px;
+      resize: vertical;
+      min-height: 80px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    textarea.user-msg:focus { border-color: var(--a); }
+    textarea.user-msg::placeholder { color: var(--t4); }
+
+    /* ── Controls row ────────────────────────────────────────────────── */
+    #controls-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-group label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--t3);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      white-space: nowrap;
+    }
+
+    select.ctrl-sel, input.ctrl-num {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--t1);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      padding: 6px 8px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    select.ctrl-sel:focus, input.ctrl-num:focus { border-color: var(--a); }
+    select.ctrl-sel { min-width: 160px; }
+    input.ctrl-num  { width: 82px; }
+
+    /* ── Status badge ─────────────────────────────────────────────────── */
+    .sbadge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 20px;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+    .sbadge.idle    { background: var(--card2); color: var(--t3); }
+    .sbadge.running { background: rgba(180,240,77,0.1); color: var(--a); animation: pulse 1.4s ease infinite; }
+    .sbadge.ok      { background: var(--ok-bg); color: var(--ok); }
+    .sbadge.err     { background: var(--err-bg); color: var(--err); }
+
+    /* ── Response pane ────────────────────────────────────────────────── */
+    .response-text {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      min-height: 130px;
+      max-height: 440px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--t1);
+      transition: border-color 0.2s;
+    }
+    .response-text.empty { color: var(--t3); font-style: italic; }
+    .response-text.err-state { background: var(--err-bg); border-color: rgba(248,113,113,0.25); color: var(--err); }
+
+    /* Diff highlights inside response text */
+    .diff-add    { background: rgba(54,232,208,0.15); border-radius: 2px; color: var(--b); }
+    .diff-remove { background: rgba(180,240,77,0.12); border-radius: 2px; color: var(--a); text-decoration: line-through; }
+
+    /* Copy btn overlay */
+    .response-wrap { position: relative; }
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--t3);
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-size: 10px;
+      font-weight: 500;
+      padding: 3px 8px;
+      transition: all 0.15s;
+      opacity: 0;
+    }
+    .response-wrap:hover .copy-btn { opacity: 1; }
+    .copy-btn:hover { border-color: var(--a); color: var(--a); }
+    .copy-btn.copied { color: var(--ok); border-color: var(--ok); }
+
+    /* ── Stat chips ───────────────────────────────────────────────────── */
+    .stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--t2);
+      padding: 3px 9px;
+    }
+    .chip.warn { color: var(--warn); border-color: rgba(250,204,21,0.25); }
+    .chip.cost { color: var(--t3); }
+
+    /* ── Verbosity diff ───────────────────────────────────────────────── */
+    .verb-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .verb-metric {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .verb-meta-left  { font-size: 11px; font-family: var(--font-mono); color: var(--t2); width: 70px; text-align: right; flex-shrink: 0; }
+    .verb-meta-right { font-size: 11px; font-family: var(--font-mono); color: var(--t2); width: 70px; flex-shrink: 0; }
+
+    .verb-track {
+      flex: 1;
+      height: 6px;
+      background: var(--surface);
+      border-radius: 3px;
+      overflow: hidden;
+      display: flex;
+    }
+    .verb-a { height: 100%; background: var(--a); transition: width 0.5s cubic-bezier(.4,0,.2,1); }
+    .verb-b { height: 100%; background: var(--b); transition: width 0.5s cubic-bezier(.4,0,.2,1); }
+
+    .verb-delta {
+      font-size: 11px;
+      color: var(--t3);
+      text-align: center;
+      font-family: var(--font-mono);
+    }
+
+    /* ── Cost summary strip ───────────────────────────────────────────── */
+    #cost-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .cost-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+    }
+
+    .cost-item-label { font-size: 11px; color: var(--t3); }
+    .cost-item-val   { font-size: 13px; font-weight: 600; font-family: var(--font-mono); color: var(--t1); }
+    .cost-item-val.a { color: var(--a); }
+    .cost-item-val.b { color: var(--b); }
+    .cost-note { font-size: 10px; color: var(--t3); margin-left: auto; }
+
+    /* ── Analysis ─────────────────────────────────────────────────────── */
+    .analysis-text {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      min-height: 80px;
+      font-size: 13px;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--t1);
+    }
+    .analysis-text.empty   { color: var(--t3); font-style: italic; }
+    .analysis-text.err-state { background: var(--err-bg); border-color: rgba(248,113,113,0.25); color: var(--err); }
+
+    /* ── Raw API viewer ───────────────────────────────────────────────── */
+    #raw-panel details summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 18px;
+      user-select: none;
+    }
+    #raw-panel details summary::-webkit-details-marker { display: none; }
+    #raw-panel details summary .caret {
+      font-size: 10px;
+      color: var(--t3);
+      transition: transform 0.2s;
+    }
+    #raw-panel details[open] summary .caret { transform: rotate(90deg); }
+
+    .raw-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--border);
+      border-top: 1px solid var(--border);
+    }
+
+    .raw-pane {
+      background: var(--surface);
+      padding: 12px 14px;
+    }
+
+    .raw-code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--t2);
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 280px;
+      overflow-y: auto;
+      line-height: 1.6;
+    }
+
+    /* ── Diff toggle panel ───────────────────────────────────────────── */
+    #diff-panel {
+      animation: fadeUp 0.3s ease;
+    }
+
+    .diff-legend {
+      display: flex;
+      gap: 14px;
+      font-size: 11px;
+    }
+    .diff-legend-item { display: flex; align-items: center; gap: 5px; color: var(--t2); }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 2px; }
+
+    /* ── Collapsible section toggle ────────────────────────────────── */
+    .section-toggle {
+      background: none;
+      border: none;
+      color: var(--a);
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .section-toggle:hover { text-decoration: underline; }
+
+    /* ── History ──────────────────────────────────────────────────────── */
+    .hist-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 13px;
+      transition: border-color 0.15s;
+    }
+    .hist-card:hover { border-color: var(--a-border); }
+
+    .hist-msg {
+      flex: 1;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--t1);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .hist-meta { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .hist-time { font-size: 10px; color: var(--t3); font-family: var(--font-mono); }
+    .hist-actions { display: flex; gap: 5px; flex-shrink: 0; }
+
+    .hist-empty { font-size: 12px; color: var(--t3); font-style: italic; }
+
+    /* Result animation */
+    .result-animate { animation: fadeUp 0.35s ease both; }
+
+    /* ── Spinner ──────────────────────────────────────────────────────── */
+    .spin {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--a);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+    }
+    .spin-sm { width: 10px; height: 10px; }
+
+    /* ── Responsive ───────────────────────────────────────────────────── */
+    @media (max-width: 900px) {
+      .split { grid-template-columns: 1fr; }
+      .raw-grid { grid-template-columns: 1fr; }
+      .pane-settings { flex-wrap: wrap; }
+      #main { padding: 14px 14px 40px; }
+      #header { padding: 0 14px; gap: 10px; }
+    }
+
+    /* ── Tooltip ─────────────────────────────────────────────────────── */
+    [data-tip] { position: relative; cursor: help; }
+    [data-tip]:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--t1);
+      font-size: 11px;
+      white-space: nowrap;
+      padding: 4px 9px;
+      z-index: 200;
+      pointer-events: none;
+    }
+    /* ── Retry button ────────────────────────────────────────────────── */
+    .retry-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: var(--err-bg); border: 1px solid var(--err);
+      border-radius: 6px; color: var(--err); cursor: pointer;
+      font-family: var(--font-ui); font-size: 11px; font-weight: 500;
+      padding: 5px 10px; margin-top: 8px; transition: opacity 0.15s;
+    }
+    .retry-btn:hover { opacity: 0.8; }
+
+    /* ── Skip analysis checkbox ───────────────────────────────────────── */
+    .ctrl-check { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--t2); cursor: pointer; white-space: nowrap; }
+    .ctrl-check input[type=checkbox] { accent-color: var(--a); cursor: pointer; }
+
+    /* ── Template select ─────────────────────────────────────────────── */
+    .tpl-sel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 5px;
+      color: var(--t3); font-family: var(--font-ui); font-size: 10px;
+      padding: 3px 6px; outline: none; cursor: pointer; max-width: 112px;
+    }
+    .tpl-sel:focus { border-color: var(--a); color: var(--t1); }
+
+    /* ── Key notice ──────────────────────────────────────────────────── */
+    .key-notice { font-size: 9px; color: var(--t4); margin-top: 2px; text-align: right; letter-spacing: 0.3px; }
+
+    /* ── Export MD button ────────────────────────────────────────────── */
+    .btn-md { background: var(--card2); border: 1px solid var(--border); color: var(--t2); }
+    .btn-md:hover:not(:disabled) { border-color: var(--a); color: var(--a); }
+
+    /* ── Analysis markdown rendering ────────────────────────────────── */
+    .analysis-text p  { margin: 0 0 8px; }
+    .analysis-text p:last-child { margin-bottom: 0; }
+    .analysis-text h3 { font-size: 12px; font-weight: 700; color: var(--t1); letter-spacing: 0.5px; text-transform: uppercase; margin: 12px 0 4px; }
+    .analysis-text h4 { font-size: 12px; font-weight: 600; color: var(--t2); margin: 10px 0 3px; }
+    .analysis-text strong { color: var(--t1); font-weight: 600; }
+    .analysis-text em { color: var(--t2); font-style: italic; }
+    .analysis-text ul { margin: 4px 0 8px; padding-left: 16px; list-style: disc; }
+    .analysis-text li { margin-bottom: 3px; color: var(--t2); }
+
+    /* ── Streaming cursor ────────────────────────────────────────────── */
+    .response-text.streaming::after {
+      content: '▋'; animation: pulse 0.8s ease infinite; color: var(--a); margin-left: 2px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ─────────────────────────────────────────────────────────── -->
+<header id="header">
+  <div id="logo">
+    <div id="logo-mark">Prompt<span>Eval</span></div>
+    <div id="logo-sub">PE Workbench</div>
+  </div>
+  <div id="header-divider"></div>
+
+  <div id="api-zone">
+    <div class="key-row">
+      <div class="key-provider-dot ant"></div>
+      <span class="ps-label" style="width:52px">Anthropic</span>
+      <input type="password" id="api-key-anthropic" class="key-input" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" />
+      <button class="key-toggle-btn" data-target="api-key-anthropic">show</button>
+      <button class="btn btn-save" id="api-key-save-ant">Save</button>
+      <span class="api-key-status" id="api-status-ant"></span>
+    </div>
+    <div class="key-row">
+      <div class="key-provider-dot oai"></div>
+      <span class="ps-label" style="width:52px">OpenAI</span>
+      <input type="password" id="api-key-openai" class="key-input" placeholder="sk-…" autocomplete="off" spellcheck="false" />
+      <button class="key-toggle-btn" data-target="api-key-openai">show</button>
+      <button class="btn btn-save" id="api-key-save-oai">Save</button>
+      <span class="api-key-status" id="api-status-oai"></span>
+    </div>
+    <div class="key-notice">⚠ Keys stored locally in your browser</div>
+  </div>
+</header>
+
+<!-- ── Main ────────────────────────────────────────────────────────────── -->
+<div id="main">
+
+  <!-- ① Prompt inputs -->
+  <div class="split" id="prompt-split">
+
+    <!-- Prompt A -->
+    <div class="split-pane">
+      <div class="pane-head">
+        <div class="slot-label">
+          <div class="slot-dot dot-a"></div>
+          <span class="slot-name">System Prompt A</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="token-est" id="tok-est-a">0 chars</span>
+          <select id="tpl-a" class="tpl-sel" title="Load a prompt template">
+            <option value="">Templates…</option>
+            <option value="cot">Chain-of-Thought</option>
+            <option value="persona-friendly">Friendly Expert</option>
+            <option value="persona-technical">Technical Mentor</option>
+            <option value="json-output">JSON Output</option>
+            <option value="step-by-step">Step-by-Step</option>
+            <option value="concise">Concise Responder</option>
+          </select>
+          <button class="btn btn-ghost btn-xs" onclick="clearPane('a')">Clear</button>
+        </div>
+      </div>
+      <div class="technique-row" id="tags-a"></div>
+      <div class="pane-settings" id="pane-settings-a">
+        <div class="ps-group">
+          <label class="ps-label" for="model-a">Model</label>
+          <select id="model-a" class="ps-select ps-select-a">
+            <optgroup label="Anthropic">
+              <option value="claude-haiku-4-5-20251001">Haiku 4.5</option>
+              <option value="claude-sonnet-4-6" selected>Sonnet 4.6</option>
+              <option value="claude-opus-4-6">Opus 4.6</option>
+            </optgroup>
+            <optgroup label="OpenAI">
+              <option value="gpt-4o-mini">GPT-4o mini</option>
+              <option value="gpt-4o">GPT-4o</option>
+              <option value="o1-mini">o1-mini</option>
+            </optgroup>
+          </select>
+          <span class="ps-cost-badge" id="model-cost-a">$3/$15</span>
+        </div>
+        <div class="ps-group">
+          <label class="ps-label" for="temp-slider-a">Temp</label>
+          <input type="range" id="temp-slider-a" class="ps-slider" min="0" max="1" step="0.05" value="1" />
+          <span class="ps-temp-display" id="temp-display-a">1.0</span>
+        </div>
+      </div>
+      <textarea class="prompt-input" id="system-prompt-a"
+        placeholder="// Define persona, tone, constraints, format…&#10;// e.g. You are a concise technical writer. Respond in plain English without jargon."></textarea>
+      <span class="token-est" id="tok-count-a">~0 tokens</span>
+    </div>
+
+    <!-- Prompt B -->
+    <div class="split-pane">
+      <div class="pane-head">
+        <div class="slot-label">
+          <div class="slot-dot dot-b"></div>
+          <span class="slot-name">System Prompt B</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="token-est" id="tok-est-b">0 chars</span>
+          <select id="tpl-b" class="tpl-sel" title="Load a prompt template">
+            <option value="">Templates…</option>
+            <option value="cot">Chain-of-Thought</option>
+            <option value="persona-friendly">Friendly Expert</option>
+            <option value="persona-technical">Technical Mentor</option>
+            <option value="json-output">JSON Output</option>
+            <option value="step-by-step">Step-by-Step</option>
+            <option value="concise">Concise Responder</option>
+          </select>
+          <button class="btn btn-ghost btn-xs" onclick="clearPane('b')">Clear</button>
+        </div>
+      </div>
+      <div class="technique-row" id="tags-b"></div>
+      <div class="pane-settings" id="pane-settings-b">
+        <div class="ps-group">
+          <label class="ps-label" for="model-b">Model</label>
+          <select id="model-b" class="ps-select ps-select-b">
+            <optgroup label="Anthropic">
+              <option value="claude-haiku-4-5-20251001">Haiku 4.5</option>
+              <option value="claude-sonnet-4-6" selected>Sonnet 4.6</option>
+              <option value="claude-opus-4-6">Opus 4.6</option>
+            </optgroup>
+            <optgroup label="OpenAI">
+              <option value="gpt-4o-mini">GPT-4o mini</option>
+              <option value="gpt-4o">GPT-4o</option>
+              <option value="o1-mini">o1-mini</option>
+            </optgroup>
+          </select>
+          <span class="ps-cost-badge" id="model-cost-b">$3/$15</span>
+        </div>
+        <div class="ps-group">
+          <label class="ps-label" for="temp-slider-b">Temp</label>
+          <input type="range" id="temp-slider-b" class="ps-slider" min="0" max="1" step="0.05" value="1" />
+          <span class="ps-temp-display" id="temp-display-b">1.0</span>
+        </div>
+      </div>
+      <textarea class="prompt-input side-b" id="system-prompt-b"
+        placeholder="// Variation to test against A…&#10;// e.g. You are a detailed technical writer. Use bullet points and step-by-step breakdowns."></textarea>
+      <span class="token-est" id="tok-count-b">~0 tokens</span>
+    </div>
+
+  </div>
+
+  <!-- ② User message + run controls -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="label">User Message <span class="muted" style="font-weight:400;text-transform:none;letter-spacing:0">(shared by both prompts)</span></span>
+    </div>
+    <div class="panel-body" style="display:flex;flex-direction:column;gap:12px">
+      <input type="hidden" id="max-tokens-a" value="1024" />
+      <input type="hidden" id="max-tokens-b" value="1024" />
+      <textarea class="user-msg" id="user-message" rows="3"
+        placeholder="The message sent to both prompts — what you're testing the system prompts against…"></textarea>
+      <div id="controls-row">
+        <div class="ctrl-group">
+          <label for="analysis-mode">Analysis</label>
+          <select id="analysis-mode" class="ctrl-sel">
+            <option value="auto">Auto (all dimensions)</option>
+            <option value="tone">Tone &amp; Clarity</option>
+            <option value="length">Length &amp; Structure</option>
+            <option value="accuracy">Accuracy &amp; Completeness</option>
+          </select>
+        </div>
+        <div class="ctrl-group">
+          <label for="max-tokens-shared">Max tokens</label>
+          <input type="number" id="max-tokens-shared" class="ctrl-num" value="1024" min="100" max="4096" step="128" />
+        </div>
+        <label class="ctrl-check" title="Skip AI analysis for faster iteration">
+          <input type="checkbox" id="skip-analysis" /> Skip analysis
+        </label>
+        <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+          <button class="btn btn-ghost btn-xs btn-md" id="export-md-btn" disabled>Export MD</button>
+          <button class="btn btn-ghost btn-xs" id="export-btn" disabled>Export JSON</button>
+<button class="btn btn-run" id="run-btn" disabled>Run Comparison</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ③ Results (hidden until first run) -->
+  <div id="results-wrap" hidden>
+
+    <!-- Responses -->
+    <div class="split result-animate" id="response-split">
+
+      <!-- Response A -->
+      <div class="split-pane">
+        <div class="pane-head">
+          <div class="slot-label">
+            <div class="slot-dot dot-a"></div>
+            <span class="slot-name">Response A</span>
+          </div>
+          <span class="sbadge idle" id="status-a">Waiting</span>
+        </div>
+        <div class="response-wrap">
+          <div class="response-text empty" id="response-a">Response will appear here…</div>
+          <button class="copy-btn" id="copy-a" onclick="copySlot('a')">Copy</button>
+        </div>
+        <div class="stats-row" id="stats-a"></div>
+      </div>
+
+      <!-- Response B -->
+      <div class="split-pane">
+        <div class="pane-head">
+          <div class="slot-label">
+            <div class="slot-dot dot-b"></div>
+            <span class="slot-name">Response B</span>
+          </div>
+          <span class="sbadge idle" id="status-b">Waiting</span>
+        </div>
+        <div class="response-wrap">
+          <div class="response-text empty" id="response-b">Response will appear here…</div>
+          <button class="copy-btn" id="copy-b" onclick="copySlot('b')">Copy</button>
+        </div>
+        <div class="stats-row" id="stats-b"></div>
+      </div>
+
+    </div>
+
+    <!-- Stats / Cost strip -->
+    <div class="panel result-animate" id="cost-panel">
+      <div class="panel-head">
+        <span class="label">Run Summary</span>
+        <button class="section-toggle" id="diff-toggle-btn">Show Diff View</button>
+      </div>
+      <div class="panel-body">
+        <div id="cost-strip">
+          <div class="cost-item" id="ci-time-a">
+            <span class="cost-item-label">A response</span>
+            <span class="cost-item-val a" id="ci-time-a-val">—</span>
+          </div>
+          <div class="cost-item" id="ci-time-b">
+            <span class="cost-item-label">B response</span>
+            <span class="cost-item-val b" id="ci-time-b-val">—</span>
+          </div>
+          <div class="cost-item">
+            <span class="cost-item-label">A tokens (in/out)</span>
+            <span class="cost-item-val a" id="ci-tok-a">—</span>
+          </div>
+          <div class="cost-item">
+            <span class="cost-item-label">B tokens (in/out)</span>
+            <span class="cost-item-val b" id="ci-tok-b">—</span>
+          </div>
+          <div class="cost-item">
+            <span class="cost-item-label">Est. cost (A+B)</span>
+            <span class="cost-item-val" id="ci-cost">—</span>
+          </div>
+          <span class="cost-note" data-tip="Based on public Anthropic pricing. Verify at anthropic.com/pricing.">est. only ⓘ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Diff view (hidden until toggled) -->
+    <div class="panel result-animate" id="diff-panel" hidden>
+      <div class="panel-head">
+        <span class="label">Diff View</span>
+        <div class="diff-legend">
+          <div class="diff-legend-item">
+            <div class="legend-swatch" style="background:rgba(180,240,77,0.25)"></div>
+            Only in A
+          </div>
+          <div class="diff-legend-item">
+            <div class="legend-swatch" style="background:rgba(54,232,208,0.25)"></div>
+            Only in B
+          </div>
+        </div>
+      </div>
+      <div class="split" style="border-radius:0;border:none;border-top:1px solid var(--border)">
+        <div class="split-pane" style="background:var(--surface)">
+          <div class="pane-head">
+            <div class="slot-label"><div class="slot-dot dot-a"></div><span class="slot-name" style="font-size:12px">A — unique phrases</span></div>
+          </div>
+          <div class="response-text" id="diff-a" style="min-height:100px"></div>
+        </div>
+        <div class="split-pane" style="background:var(--surface)">
+          <div class="pane-head">
+            <div class="slot-label"><div class="slot-dot dot-b"></div><span class="slot-name" style="font-size:12px">B — unique phrases</span></div>
+          </div>
+          <div class="response-text" id="diff-b" style="min-height:100px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Verbosity diff -->
+    <div class="panel result-animate">
+      <div class="panel-head"><span class="label">Verbosity</span></div>
+      <div class="panel-body">
+        <div class="verb-row">
+          <div class="verb-metric">
+            <span class="verb-meta-left" id="vl-aw">A</span>
+            <div class="verb-track">
+              <div class="verb-a" id="vf-aw" style="width:50%"></div>
+              <div class="verb-b" id="vf-bw" style="width:50%"></div>
+            </div>
+            <span class="verb-meta-right" id="vl-bw">B</span>
+          </div>
+          <div class="verb-delta" id="vd-w">—</div>
+          <div class="verb-metric">
+            <span class="verb-meta-left" id="vl-at">A</span>
+            <div class="verb-track">
+              <div class="verb-a" id="vf-at" style="width:50%"></div>
+              <div class="verb-b" id="vf-bt" style="width:50%"></div>
+            </div>
+            <span class="verb-meta-right" id="vl-bt">B</span>
+          </div>
+          <div class="verb-delta" id="vd-t">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Analysis -->
+    <div class="panel result-animate" id="analysis-panel">
+      <div class="panel-head">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="label">AI Analysis</span>
+          <span class="sbadge idle" id="analysis-mode-badge"></span>
+        </div>
+        <span class="sbadge idle" id="status-analysis">Waiting…</span>
+      </div>
+      <div class="panel-body">
+        <div class="analysis-text empty" id="analysis-body">Analysis will appear here after both responses complete…</div>
+        <div class="stats-row" style="margin-top:8px" id="analysis-stats"></div>
+      </div>
+    </div>
+
+    <!-- Raw API viewer -->
+    <div class="panel result-animate" id="raw-panel">
+      <details>
+        <summary>
+          <span class="caret">▶</span>
+          <span class="label" style="margin:0">Raw API Payloads</span>
+          <span class="muted" style="font-size:11px;margin-left:6px">— exact JSON sent to the provider API</span>
+        </summary>
+        <div class="raw-grid">
+          <div class="raw-pane">
+            <div class="label" style="margin-bottom:8px">Request A</div>
+            <pre class="raw-code" id="raw-req-a">—</pre>
+          </div>
+          <div class="raw-pane">
+            <div class="label" style="margin-bottom:8px">Request B</div>
+            <pre class="raw-code" id="raw-req-b">—</pre>
+          </div>
+          <div class="raw-pane">
+            <div class="label" style="margin-bottom:8px">Response A (usage)</div>
+            <pre class="raw-code" id="raw-res-a">—</pre>
+          </div>
+          <div class="raw-pane">
+            <div class="label" style="margin-bottom:8px">Response B (usage)</div>
+            <pre class="raw-code" id="raw-res-b">—</pre>
+          </div>
+        </div>
+      </details>
+    </div>
+
+  </div>
+
+  <!-- ④ History -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="label">History <span class="muted" style="font-weight:400;text-transform:none;letter-spacing:0">(last 10)</span></span>
+      <button class="btn btn-ghost btn-xs" id="clear-history-btn">Clear All</button>
+    </div>
+    <div class="panel-body" style="display:flex;flex-direction:column;gap:6px">
+      <div id="history-list">
+        <span class="hist-empty">No comparisons yet.</span>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+(function () {
+'use strict';
+
+// ── Constants ──────────────────────────────────────────────────────────────
+
+const API_URL    = 'https://api.anthropic.com/v1/messages';
+const HIST_STORE = 'pc_history';
+const MAX_HIST    = 10;
+
+const MODEL_INFO = {
+  // Anthropic
+  'claude-haiku-4-5-20251001': { label: 'Haiku 4.5',   provider: 'anthropic', costIn: 0.80,  costOut: 4.00,  badge: '$0.80/$4' },
+  'claude-sonnet-4-6':         { label: 'Sonnet 4.6',  provider: 'anthropic', costIn: 3.00,  costOut: 15.00, badge: '$3/$15' },
+  'claude-opus-4-6':           { label: 'Opus 4.6',    provider: 'anthropic', costIn: 15.00, costOut: 75.00, badge: '$15/$75' },
+  // OpenAI
+  'gpt-4o-mini':               { label: 'GPT-4o mini', provider: 'openai',    costIn: 0.15,  costOut: 0.60,  badge: '$0.15/$0.60' },
+  'gpt-4o':                    { label: 'GPT-4o',      provider: 'openai',    costIn: 2.50,  costOut: 10.00, badge: '$2.50/$10' },
+  'o1-mini':                   { label: 'o1-mini',     provider: 'openai',    costIn: 1.10,  costOut: 4.40,  badge: '$1.10/$4.40', noTemp: true },
+};
+
+const OPENAI_URL    = 'https://api.openai.com/v1/chat/completions';
+const ANT_KEY_STORE = 'pc_key_anthropic';
+const OAI_KEY_STORE = 'pc_key_openai';
+
+function getProvider(model) {
+  return MODEL_INFO[model]?.provider || 'anthropic';
+}
+
+const TECHNIQUES = ['Zero-shot','Few-shot','Chain-of-thought','Persona','JSON output','Step-by-step','Role play','Constraint'];
+
+const MODE_CRITERIA = {
+  auto:     `Evaluate across all relevant dimensions: clarity, accuracy, tone, length appropriateness, and structural organisation. Choose the most important dimensions for this specific user message.`,
+  tone:     `Focus on tone and clarity. Is the tone appropriate? Is the language accessible and unambiguous? Does the response feel engaging or robotic? Which system prompt produced more natural, contextually appropriate language?`,
+  length:   `Focus on length and structure. Is the length appropriate for the request complexity? Is information organised logically (headers, bullets, paragraphs)? Does structure aid comprehension? Which system prompt produced better-organised output?`,
+  accuracy: `Focus on factual accuracy and completeness. Does the response correctly and completely answer the user message? Are there factual errors, omissions, or unsupported claims? Which system prompt produced the more reliable answer?`
+};
+
+const TAG_HINTS = {
+  'Zero-shot':        'No examples provided — note whether the model understood intent without guidance.',
+  'Few-shot':         'Examples were given — assess whether examples shaped output style correctly.',
+  'Chain-of-thought': 'Step-by-step reasoning was requested — evaluate whether reasoning is explicit and logical.',
+  'Persona':          'A role was assigned — judge whether tone and voice stayed consistent throughout.',
+  'JSON output':      'Structured JSON output was requested — verify the response is valid, well-formed JSON.',
+  'Step-by-step':     'Sequential structure was requested — evaluate clarity and logical flow of steps.',
+  'Role play':        'Roleplay context was set — check immersion, character consistency, and tone.',
+  'Constraint':       'Explicit constraints were imposed — verify all stated limits are respected.',
+};
+
+const TEMPLATES = {
+  'cot':              'Think through this step by step. Show your reasoning before giving the final answer.',
+  'persona-friendly': 'You are a friendly, encouraging teacher. Use simple language, relatable analogies, and a warm tone. Keep responses concise and accessible.',
+  'persona-technical':'You are a precise technical expert. Use correct terminology, structured explanations, and concrete examples. Be thorough and systematic.',
+  'json-output':      'Respond only with valid JSON. No explanatory text before or after. Use clear, descriptive key names.',
+  'step-by-step':     'Break down your response into clear numbered steps. Each step should be self-contained and actionable.',
+  'concise':          'Be maximally concise. Give only the essential information. No preamble, no repetition, no filler phrases.',
+};
+
+// ── State ──────────────────────────────────────────────────────────────────
+
+const S = {
+  antKey:    '',
+  oaiKey:    '',
+  modelA:    'claude-sonnet-4-6', tempA: 1.0, maxTokA: 1024,
+  modelB:    'claude-sonnet-4-6', tempB: 1.0, maxTokB: 1024,
+  lastResult: null,
+  running:   false,
+  history:   [],
+  tagsA:     new Set(),
+  tagsB:     new Set(),
+  rawA:      null, rawB: null,
+  resultA:   null, resultB: null,
+  bodyA:     null, bodyB: null,
+  diffShown: false
+};
+
+// ── DOM refs ───────────────────────────────────────────────────────────────
+
+const g = id => document.getElementById(id);
+
+const D = {
+  apiKeyAnt:     g('api-key-anthropic'),
+  apiKeySaveAnt: g('api-key-save-ant'),
+  apiStatusAnt:  g('api-status-ant'),
+  apiKeyOai:     g('api-key-openai'),
+  apiKeySaveOai: g('api-key-save-oai'),
+  apiStatusOai:  g('api-status-oai'),
+  modelA:        g('model-a'),        modelCostA:   g('model-cost-a'),
+  tempSliderA:   g('temp-slider-a'),  tempDisplayA: g('temp-display-a'),
+  maxTokA:        g('max-tokens-a'),
+  modelB:         g('model-b'),        modelCostB:   g('model-cost-b'),
+  tempSliderB:    g('temp-slider-b'),  tempDisplayB: g('temp-display-b'),
+  maxTokB:        g('max-tokens-b'),
+  maxTokShared:   g('max-tokens-shared'),
+  userMsg:        g('user-message'),
+  analysisMode:   g('analysis-mode'),
+  runBtn:        g('run-btn'),
+  exportBtn:     g('export-btn'),
+  exportMdBtn:   g('export-md-btn'),
+  skipAnalysis:  g('skip-analysis'),
+  tplA:          g('tpl-a'),
+  tplB:          g('tpl-b'),
+  systemA:       g('system-prompt-a'),
+  systemB:       g('system-prompt-b'),
+  tokEstA:       g('tok-est-a'),
+  tokEstB:       g('tok-est-b'),
+  tokCountA:     g('tok-count-a'),
+  tokCountB:     g('tok-count-b'),
+  tagsAEl:       g('tags-a'),
+  tagsBEl:       g('tags-b'),
+  resultsWrap:   g('results-wrap'),
+  responseA:     g('response-a'),
+  responseB:     g('response-b'),
+  statusA:       g('status-a'),
+  statusB:       g('status-b'),
+  statsA:        g('stats-a'),
+  statsB:        g('stats-b'),
+  ciTimeAVal:    g('ci-time-a-val'),
+  ciTimeBVal:    g('ci-time-b-val'),
+  ciTokA:        g('ci-tok-a'),
+  ciTokB:        g('ci-tok-b'),
+  ciCost:        g('ci-cost'),
+  diffToggleBtn: g('diff-toggle-btn'),
+  diffPanel:     g('diff-panel'),
+  diffA:         g('diff-a'),
+  diffB:         g('diff-b'),
+  vlAw: g('vl-aw'), vlBw: g('vl-bw'), vdW: g('vd-w'),
+  vfAw: g('vf-aw'), vfBw: g('vf-bw'),
+  vlAt: g('vl-at'), vlBt: g('vl-bt'), vdT: g('vd-t'),
+  vfAt: g('vf-at'), vfBt: g('vf-bt'),
+  analysisBadge: g('analysis-mode-badge'),
+  statusAnalysis:g('status-analysis'),
+  analysisBody:  g('analysis-body'),
+  analysisStats: g('analysis-stats'),
+  rawReqA:       g('raw-req-a'),
+  rawReqB:       g('raw-req-b'),
+  rawResA:       g('raw-res-a'),
+  rawResB:       g('raw-res-b'),
+  histList:      g('history-list'),
+  clearHistBtn:  g('clear-history-btn'),
+};
+
+// ── Init ───────────────────────────────────────────────────────────────────
+
+function init() {
+  loadApiKey();
+  loadHistory();
+  renderHistory();
+  buildTechniqueTags();
+  bindEvents();
+}
+
+// ── Events ─────────────────────────────────────────────────────────────────
+
+function bindEvents() {
+  D.apiKeySaveAnt.addEventListener('click', () => saveApiKey('ant'));
+  D.apiKeySaveOai.addEventListener('click', () => saveApiKey('oai'));
+  D.apiKeyAnt.addEventListener('keydown', e => { if (e.key === 'Enter') saveApiKey('ant'); });
+  D.apiKeyOai.addEventListener('keydown', e => { if (e.key === 'Enter') saveApiKey('oai'); });
+  D.apiKeyAnt.addEventListener('input', refreshRunBtn);
+  D.apiKeyOai.addEventListener('input', refreshRunBtn);
+
+  // Show/hide toggles for all key inputs
+  document.querySelectorAll('.key-toggle-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const inp = g(btn.dataset.target);
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'hide' : 'show';
+    });
+  });
+
+  // Per-pane A
+  D.modelA.addEventListener('change', () => {
+    S.modelA = D.modelA.value;
+    D.modelCostA.textContent = MODEL_INFO[S.modelA]?.badge || '';
+    updateTempSliderState('a');
+    refreshRunBtn();
+  });
+  D.tempSliderA.addEventListener('input', () => {
+    S.tempA = parseFloat(D.tempSliderA.value);
+    D.tempDisplayA.textContent = fmtTemp(S.tempA);
+  });
+  D.maxTokShared.addEventListener('input', () => {
+    const v = parseInt(D.maxTokShared.value, 10) || 1024;
+    S.maxTokA = S.maxTokB = v;
+    D.maxTokA.value = D.maxTokB.value = v;
+  });
+
+  // Per-pane B
+  D.modelB.addEventListener('change', () => {
+    S.modelB = D.modelB.value;
+    D.modelCostB.textContent = MODEL_INFO[S.modelB]?.badge || '';
+    updateTempSliderState('b');
+    refreshRunBtn();
+  });
+  D.tempSliderB.addEventListener('input', () => {
+    S.tempB = parseFloat(D.tempSliderB.value);
+    D.tempDisplayB.textContent = fmtTemp(S.tempB);
+  });
+
+  D.systemA.addEventListener('input', () => updateTokenEst('a'));
+  D.systemB.addEventListener('input', () => updateTokenEst('b'));
+
+  D.runBtn.addEventListener('click', runComparison);
+  D.exportBtn.addEventListener('click', exportJSON);
+  D.exportMdBtn.addEventListener('click', exportMarkdown);
+  D.clearHistBtn.addEventListener('click', clearHistory);
+  D.diffToggleBtn.addEventListener('click', toggleDiff);
+
+  // Template selects
+  D.tplA.addEventListener('change', () => applyTemplate('a', D.tplA.value));
+  D.tplB.addEventListener('change', () => applyTemplate('b', D.tplB.value));
+
+  // Ctrl+Enter / Cmd+Enter to run
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !S.running) {
+      e.preventDefault();
+      runComparison();
+    }
+  });
+}
+
+// ── Temp slider state ──────────────────────────────────────────────────────
+
+function updateTempSliderState(slot) {
+  const model  = slot === 'a' ? S.modelA : S.modelB;
+  const noTemp = MODEL_INFO[model]?.noTemp || false;
+  const slider = slot === 'a' ? D.tempSliderA : D.tempSliderB;
+  const disp   = slot === 'a' ? D.tempDisplayA : D.tempDisplayB;
+  slider.disabled      = noTemp;
+  slider.style.opacity = noTemp ? '0.35' : '1';
+  disp.textContent     = noTemp ? 'N/A' : fmtTemp(slot === 'a' ? S.tempA : S.tempB);
+}
+
+// ── Retry slot ─────────────────────────────────────────────────────────────
+
+window.retrySlot = async function(slot) {
+  const body  = slot === 'a' ? S.bodyA : S.bodyB;
+  const model = slot === 'a' ? S.modelA : S.modelB;
+  if (!body) return;
+  const r = await streamModel(body, slot, model);
+  if (slot === 'a') S.resultA = r; else S.resultB = r;
+  renderResponse(slot, r);
+  if (S.resultA && S.resultB) {
+    updateCostStrip(S.resultA, S.resultB);
+    if (!S.resultA.error && !S.resultB.error) {
+      renderVerbosity(S.resultA, S.resultB);
+      renderDiff(S.resultA.text, S.resultB.text);
+    }
+  }
+};
+
+// ── Clear pane ─────────────────────────────────────────────────────────────
+
+window.clearPane = function(slot) {
+  const ta = slot === 'a' ? D.systemA : D.systemB;
+  if (ta.value && !confirm(`Clear System Prompt ${slot.toUpperCase()}?`)) return;
+  ta.value = '';
+  updateTokenEst(slot);
+};
+
+// ── Apply template ─────────────────────────────────────────────────────────
+
+window.applyTemplate = function(slot, key) {
+  if (!key) return;
+  const ta  = slot === 'a' ? D.systemA : D.systemB;
+  const sel = slot === 'a' ? D.tplA    : D.tplB;
+  const tpl = TEMPLATES[key];
+  if (!tpl) { sel.value = ''; return; }
+  if (ta.value && !confirm('Replace current prompt with template?')) {
+    sel.value = ''; return;
+  }
+  ta.value = tpl;
+  updateTokenEst(slot);
+  sel.value = '';
+};
+
+// ── Technique tags ─────────────────────────────────────────────────────────
+
+function buildTechniqueTags() {
+  TECHNIQUES.forEach(t => {
+    ['a','b'].forEach(slot => {
+      const el = document.createElement('button');
+      el.className = 'tech-tag';
+      el.textContent = t;
+      el.dataset.tag = t;
+      el.dataset.slot = slot;
+      el.addEventListener('click', () => {
+        const set = slot === 'a' ? S.tagsA : S.tagsB;
+        const cls = slot === 'a' ? 'active-a' : 'active-b';
+        if (set.has(t)) { set.delete(t); el.classList.remove(cls); }
+        else            { set.add(t);    el.classList.add(cls); }
+      });
+      (slot === 'a' ? D.tagsAEl : D.tagsBEl).appendChild(el);
+    });
+  });
+}
+
+// ── Token estimate (rough: chars / 4) ─────────────────────────────────────
+
+window.updateTokenEst = function(slot) {
+  const ta = slot === 'a' ? D.systemA : D.systemB;
+  const chars = ta.value.length;
+  const est   = Math.ceil(chars / 4);
+  const estEl = slot === 'a' ? D.tokEstA : D.tokEstB;
+  const cntEl = slot === 'a' ? D.tokCountA : D.tokCountB;
+  estEl.textContent = `${chars} chars`;
+  cntEl.textContent = `~${est} tokens`;
+};
+
+// ── API Key ────────────────────────────────────────────────────────────────
+
+function saveApiKey(provider) {
+  const inp   = provider === 'ant' ? D.apiKeyAnt : D.apiKeyOai;
+  const store = provider === 'ant' ? ANT_KEY_STORE : OAI_KEY_STORE;
+  const k = inp.value.trim();
+  if (!k) { setKeyStatus(provider, 'Enter a key first', 'err'); return; }
+  if (provider === 'ant' && k.length > 6 && !k.startsWith('sk-ant-')) {
+    setKeyStatus(provider, 'Expected sk-ant-… format', 'err'); return;
+  }
+  if (provider === 'oai' && k.length > 3 && !k.startsWith('sk-')) {
+    setKeyStatus(provider, 'Expected sk-… format', 'err'); return;
+  }
+  try { localStorage.setItem(store, k); } catch(_) {}
+  if (provider === 'ant') S.antKey = k; else S.oaiKey = k;
+  setKeyStatus(provider, 'Saved ✓', 'ok');
+  refreshRunBtn();
+  setTimeout(() => setKeyStatus(provider, '', ''), 3000);
+}
+
+function loadApiKey() {
+  try {
+    const ant = localStorage.getItem(ANT_KEY_STORE);
+    if (ant) { S.antKey = ant; D.apiKeyAnt.value = ant; }
+    const oai = localStorage.getItem(OAI_KEY_STORE);
+    if (oai) { S.oaiKey = oai; D.apiKeyOai.value = oai; }
+    refreshRunBtn();
+  } catch(_) {}
+}
+
+function setKeyStatus(provider, msg, cls) {
+  const el = provider === 'ant' ? D.apiStatusAnt : D.apiStatusOai;
+  el.textContent = msg;
+  el.className = 'api-key-status' + (cls ? ' ' + cls : '');
+}
+
+function refreshRunBtn() {
+  const needAnt = getProvider(S.modelA) === 'anthropic' || getProvider(S.modelB) === 'anthropic';
+  const needOai = getProvider(S.modelA) === 'openai'    || getProvider(S.modelB) === 'openai';
+  const antOk = !needAnt || (S.antKey || D.apiKeyAnt.value.trim()).length > 0;
+  const oaiOk = !needOai || (S.oaiKey || D.apiKeyOai.value.trim()).length > 0;
+  D.runBtn.disabled = !(antOk && oaiOk) || S.running;
+}
+
+// ── Validate ───────────────────────────────────────────────────────────────
+
+function validate() {
+  if (!D.userMsg.value.trim()) { alert('Please enter a user message.'); return false; }
+  if (!S.antKey) S.antKey = D.apiKeyAnt.value.trim();
+  if (!S.oaiKey) S.oaiKey = D.apiKeyOai.value.trim();
+  const needAnt = getProvider(S.modelA) === 'anthropic' || getProvider(S.modelB) === 'anthropic';
+  const needOai = getProvider(S.modelA) === 'openai'    || getProvider(S.modelB) === 'openai';
+  if (needAnt && !S.antKey) { alert('Please save your Anthropic API key first.'); return false; }
+  if (needOai && !S.oaiKey) { alert('Please save your OpenAI API key first.');    return false; }
+  return true;
+}
+
+// ── Running state ──────────────────────────────────────────────────────────
+
+function setRunning(on) {
+  S.running = on;
+  D.runBtn.innerHTML = on
+    ? '<span class="spin spin-sm"></span> Running…'
+    : 'Run Comparison';
+  if (on) D.runBtn.disabled = true;
+  else refreshRunBtn();   // re-check keys; don't blindly re-enable
+}
+
+// ── API helpers ────────────────────────────────────────────────────────────
+
+function anthropicHeaders() {
+  return {
+    'x-api-key': S.antKey,
+    'anthropic-version': '2023-06-01',
+    'content-type': 'application/json',
+    'anthropic-dangerous-direct-browser-access': 'true'
+  };
+}
+
+function openaiHeaders() {
+  return { 'Authorization': `Bearer ${S.oaiKey}`, 'content-type': 'application/json' };
+}
+
+function buildBody(sysProp, userMsg, maxTok, model, temp) {
+  return getProvider(model) === 'openai'
+    ? buildOpenAIBody(sysProp, userMsg, maxTok, model, temp)
+    : buildAnthropicBody(sysProp, userMsg, maxTok, model, temp);
+}
+
+function buildAnthropicBody(sysProp, userMsg, maxTok, model, temp) {
+  const body = {
+    model: model || 'claude-sonnet-4-6',
+    max_tokens: parseInt(maxTok, 10) || 1024,
+    temperature: temp !== undefined ? temp : 1.0,
+    messages: [{ role: 'user', content: userMsg }]
+  };
+  if (sysProp && sysProp.trim()) body.system = sysProp.trim();
+  return body;
+}
+
+function buildOpenAIBody(sysProp, userMsg, maxTok, model, temp) {
+  const msgs = [];
+  if (sysProp && sysProp.trim()) msgs.push({ role: 'system', content: sysProp.trim() });
+  msgs.push({ role: 'user', content: userMsg });
+  const body = { model, messages: msgs };
+  if (MODEL_INFO[model]?.noTemp) {
+    body.max_completion_tokens = parseInt(maxTok, 10) || 1024;
+  } else {
+    body.max_tokens = parseInt(maxTok, 10) || 1024;
+    body.temperature = temp !== undefined ? temp : 1.0;
+  }
+  return body;
+}
+
+function fetchWithTimeout(url, options, ms = 60000) {
+  const ctrl = new AbortController();
+  const id   = setTimeout(() => ctrl.abort(), ms);
+  return fetch(url, { ...options, signal: ctrl.signal })
+    .finally(() => clearTimeout(id));
+}
+
+async function streamModel(bodyObj, slot, model) {
+  if (slot !== 'analysis') setStatus(slot, 'running', 'Streaming…');
+
+  const provider  = getProvider(model || bodyObj.model);
+  const url       = provider === 'openai' ? OPENAI_URL : API_URL;
+  const hdrs      = provider === 'openai' ? openaiHeaders() : anthropicHeaders();
+  const streamReq = { ...bodyObj, stream: true };
+  if (provider === 'openai') streamReq.stream_options = { include_usage: true };
+
+  const el = slot === 'a' ? D.responseA : slot === 'b' ? D.responseB : null;
+  if (el) { el.textContent = ''; el.className = 'response-text streaming'; }
+
+  const t0 = performance.now();
+  try {
+    const res = await fetchWithTimeout(url, {
+      method: 'POST', headers: hdrs, body: JSON.stringify(streamReq)
+    });
+    if (!res.ok) {
+      const e   = await res.json().catch(() => ({}));
+      const msg = res.status === 401 ? 'Auth failed — check API key.'
+                : res.status === 429 ? 'Rate limited — wait and retry.'
+                : res.status === 529 ? 'API overloaded — retry shortly.'
+                : (e?.error?.message || `HTTP ${res.status}`);
+      return { error: true, msg };
+    }
+
+    const reader  = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '', fullText = '', inputTokens = 0, outputTokens = 0;
+
+    outer: while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const raw = line.slice(5).trim();
+        if (raw === '[DONE]') break outer;
+        try {
+          const j = JSON.parse(raw);
+          if (provider === 'openai') {
+            const chunk = j.choices?.[0]?.delta?.content;
+            if (chunk) { fullText += chunk; if (el) el.textContent = fullText; }
+            if (j.usage) { inputTokens = j.usage.prompt_tokens; outputTokens = j.usage.completion_tokens; }
+          } else {
+            if      (j.type === 'message_start')   inputTokens  = j.message?.usage?.input_tokens  || 0;
+            else if (j.type === 'content_block_delta' && j.delta?.type === 'text_delta') {
+              fullText += j.delta.text; if (el) el.textContent = fullText;
+            }
+            else if (j.type === 'message_delta')   outputTokens = j.usage?.output_tokens || 0;
+          }
+        } catch(_) {}
+      }
+    }
+
+    if (el) el.className = 'response-text';
+    const t1 = performance.now();
+    return {
+      error: false, text: fullText, inputTokens, outputTokens,
+      wordCount: fullText.trim().split(/\s+/).filter(Boolean).length,
+      responseTimeMs: Math.round(t1 - t0),
+      rawReq: bodyObj,
+      rawUsage: provider === 'openai'
+        ? { prompt_tokens: inputTokens, completion_tokens: outputTokens }
+        : { input_tokens: inputTokens, output_tokens: outputTokens }
+    };
+  } catch(err) {
+    if (el) el.className = 'response-text';
+    return { error: true, msg: err.name === 'AbortError'
+      ? 'Request timed out (60s) — try again.'
+      : 'Network error — check your connection.' };
+  }
+}
+
+// ── Main orchestrator ──────────────────────────────────────────────────────
+
+async function runComparison() {
+  if (!validate()) return;
+
+  const userMsg  = D.userMsg.value.trim();
+  const sysA     = D.systemA.value;
+  const sysB     = D.systemB.value;
+  const mode     = D.analysisMode.value;
+  const tagsAArr = [...S.tagsA];
+  const tagsBArr = [...S.tagsB];
+
+  // Show results area
+  D.resultsWrap.hidden = false;
+  resetResultsUI(mode);
+  setRunning(true);
+
+  try {
+    const bodyA = buildBody(sysA, userMsg, S.maxTokA, S.modelA, S.tempA);
+    const bodyB = buildBody(sysB, userMsg, S.maxTokB, S.modelB, S.tempB);
+
+    S.bodyA = bodyA; S.bodyB = bodyB;
+    const [rA, rB] = await Promise.all([
+      streamModel(bodyA, 'a', S.modelA),
+      streamModel(bodyB, 'b', S.modelB)
+    ]);
+
+    S.resultA = rA; S.resultB = rB;
+
+    renderResponse('a', rA);
+    renderResponse('b', rB);
+
+    // Cost strip
+    updateCostStrip(rA, rB);
+
+    // Raw payloads
+    D.rawReqA.textContent = JSON.stringify(bodyA, null, 2);
+    D.rawReqB.textContent = JSON.stringify(bodyB, null, 2);
+    D.rawResA.textContent = rA.error ? rA.msg : JSON.stringify({ usage: rA.rawUsage, responseTimeMs: rA.responseTimeMs }, null, 2);
+    D.rawResB.textContent = rB.error ? rB.msg : JSON.stringify({ usage: rB.rawUsage, responseTimeMs: rB.responseTimeMs }, null, 2);
+
+    if (!rA.error && !rB.error) {
+      renderVerbosity(rA, rB);
+      renderDiff(rA.text, rB.text);
+    }
+
+    // Analysis
+    const skipAnalysis = D.skipAnalysis.checked;
+    if (skipAnalysis) {
+      setStatus('analysis', 'idle', 'Skipped');
+    } else if (!rA.error && !rB.error) {
+      setStatus('analysis', 'running', 'Analysing…');
+      const analysisBody = buildAnalysisBody(sysA, sysB, userMsg, rA, rB, mode, tagsAArr, tagsBArr);
+      const rAn = await streamModel(analysisBody, 'analysis', analysisBody.model);
+      renderAnalysis(rAn, mode);
+    } else {
+      renderAnalysis({ error: true, msg: 'Analysis skipped — one or both responses failed.' }, mode);
+    }
+
+    // Record
+    const rec = buildRecord(userMsg, sysA, sysB, rA, rB, mode, tagsAArr, tagsBArr);
+    S.lastResult = rec;
+    saveHistory(rec);
+    renderHistory();
+    D.exportBtn.disabled = false;
+    D.exportMdBtn.disabled = false;
+
+    D.resultsWrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  } finally {
+    setRunning(false);
+  }
+}
+
+// ── Reset UI ───────────────────────────────────────────────────────────────
+
+function resetResultsUI(mode) {
+  ['a','b'].forEach(s => {
+    setStatus(s, 'idle', 'Waiting');
+    const el = s === 'a' ? D.responseA : D.responseB;
+    el.textContent = 'Response will appear here…';
+    el.className = 'response-text empty';
+    (s === 'a' ? D.statsA : D.statsB).innerHTML = '';
+  });
+  setStatus('analysis', 'idle', 'Waiting…');
+  D.analysisBody.textContent = 'Analysis will appear here after both responses complete…';
+  D.analysisBody.className = 'analysis-text empty';
+  D.analysisStats.innerHTML = '';
+  D.analysisBadge.textContent = modeName(mode);
+  D.analysisBadge.className = 'sbadge idle';
+
+  // Reset verbosity bars
+  ['vf-aw','vf-bw','vf-at','vf-bt'].forEach(id => { g(id).style.width = '50%'; });
+  D.vdW.textContent = '—'; D.vdT.textContent = '—';
+  D.ciCost.textContent = '—';
+
+  // Diff
+  if (S.diffShown) {
+    S.diffShown = false;
+    D.diffPanel.hidden = true;
+    D.diffToggleBtn.textContent = 'Show Diff View';
+  }
+}
+
+// ── Render response ────────────────────────────────────────────────────────
+
+function renderResponse(slot, r) {
+  const el    = slot === 'a' ? D.responseA : D.responseB;
+  const stats = slot === 'a' ? D.statsA : D.statsB;
+
+  if (r.error) {
+    setStatus(slot, 'err', 'Error');
+    el.innerHTML = escHtml(r.msg) +
+      `<br><button class="retry-btn" onclick="retrySlot('${slot}')">↺ Retry ${slot.toUpperCase()}</button>`;
+    el.className = 'response-text err-state';
+    return;
+  }
+
+  setStatus(slot, 'ok', 'Done');
+  el.textContent = r.text;
+  el.className = 'response-text';
+
+  const model      = slot === 'a' ? S.modelA : S.modelB;
+  const temp       = slot === 'a' ? S.tempA  : S.tempB;
+  const modelLabel = MODEL_INFO[model]?.label || model.split('-')[1] || model;
+  const noTemp     = MODEL_INFO[model]?.noTemp || false;
+  const tw = r.responseTimeMs > 3000 ? ' warn' : '';
+  stats.innerHTML = `
+    <span class="chip model-chip ${slot}">${modelLabel}</span>
+    ${noTemp ? '' : `<span class="chip temp-chip">temp ${fmtTemp(temp)}</span>`}
+    <span class="chip${tw}">${fmtTime(r.responseTimeMs)}</span>
+    <span class="chip">↑ ${r.inputTokens} in</span>
+    <span class="chip">↓ ${r.outputTokens} out</span>
+    <span class="chip">${r.wordCount} words</span>
+  `;
+}
+
+// ── Cost strip ─────────────────────────────────────────────────────────────
+
+function updateCostStrip(rA, rB) {
+  if (!rA.error) {
+    D.ciTimeAVal.textContent = fmtTime(rA.responseTimeMs);
+    D.ciTokA.textContent = `${rA.inputTokens} / ${rA.outputTokens}`;
+  }
+  if (!rB.error) {
+    D.ciTimeBVal.textContent = fmtTime(rB.responseTimeMs);
+    D.ciTokB.textContent = `${rB.inputTokens} / ${rB.outputTokens}`;
+  }
+  if (!rA.error && !rB.error) {
+    const infoA = MODEL_INFO[S.modelA], infoB = MODEL_INFO[S.modelB];
+    const costA = infoA ? (rA.inputTokens/1e6)*infoA.costIn + (rA.outputTokens/1e6)*infoA.costOut : 0;
+    const costB = infoB ? (rB.inputTokens/1e6)*infoB.costIn + (rB.outputTokens/1e6)*infoB.costOut : 0;
+    const total = costA + costB;
+    D.ciCost.textContent = total < 0.001 ? '<$0.001' : `$${total.toFixed(4)}`;
+  }
+}
+
+// ── Verbosity ──────────────────────────────────────────────────────────────
+
+function renderVerbosity(rA, rB) {
+  // Words
+  const wa = rA.wordCount, wb = rB.wordCount, wt = wa + wb || 1;
+  D.vfAw.style.width = (wa/wt*100).toFixed(1) + '%';
+  D.vfBw.style.width = (wb/wt*100).toFixed(1) + '%';
+  D.vlAw.textContent = `A: ${wa}w`;
+  D.vlBw.textContent = `B: ${wb}w`;
+  D.vdW.textContent  = verbDelta(wa, wb, 'words');
+
+  // Tokens
+  const ta = rA.outputTokens, tb = rB.outputTokens, tt = ta + tb || 1;
+  D.vfAt.style.width = (ta/tt*100).toFixed(1) + '%';
+  D.vfBt.style.width = (tb/tt*100).toFixed(1) + '%';
+  D.vlAt.textContent = `A: ${ta}t`;
+  D.vlBt.textContent = `B: ${tb}t`;
+  D.vdT.textContent  = verbDelta(ta, tb, 'tokens');
+}
+
+function verbDelta(a, b, unit) {
+  if (a === b) return `Equal ${unit}`;
+  const d = Math.abs(a - b), pct = Math.round(d / Math.min(a, b) * 100);
+  return `${a > b ? 'A' : 'B'} is ${pct}% more verbose (+${d} ${unit})`;
+}
+
+// ── Diff ──────────────────────────────────────────────────────────────────
+
+function renderDiff(textA, textB) {
+  // Word-level diff using LCS
+  const wa = tokenize(textA);
+  const wb = tokenize(textB);
+
+  // Limit to avoid performance issues
+  if (wa.length > 600 || wb.length > 600) {
+    D.diffA.textContent = '(Text too long for diff view — try shorter responses)';
+    D.diffB.textContent = '(Text too long for diff view — try shorter responses)';
+    return;
+  }
+
+  const diff = computeDiff(wa, wb);
+
+  // Build HTML for A (show words unique to A)
+  let htmlA = '', htmlB = '';
+  diff.forEach(op => {
+    if (op.type === 'same') {
+      htmlA += escHtml(op.val) + ' ';
+      htmlB += escHtml(op.val) + ' ';
+    } else if (op.type === 'remove') {
+      htmlA += `<span class="diff-remove">${escHtml(op.val)}</span> `;
+    } else if (op.type === 'add') {
+      htmlB += `<span class="diff-add">${escHtml(op.val)}</span> `;
+    }
+  });
+
+  D.diffA.innerHTML = htmlA.trim() || '(identical)';
+  D.diffB.innerHTML = htmlB.trim() || '(identical)';
+}
+
+function tokenize(text) {
+  return text.trim().split(/\s+/).filter(Boolean);
+}
+
+function computeDiff(a, b) {
+  // Build LCS table iteratively
+  const m = a.length, n = b.length;
+  const dp = new Array((m + 1) * (n + 1)).fill(0);
+  const idx = (i, j) => i * (n + 1) + j;
+
+  for (let i = 1; i <= m; i++)
+    for (let j = 1; j <= n; j++)
+      dp[idx(i,j)] = a[i-1] === b[j-1]
+        ? dp[idx(i-1,j-1)] + 1
+        : Math.max(dp[idx(i-1,j)], dp[idx(i,j-1)]);
+
+  // Backtrack iteratively
+  const ops = [];
+  let i = m, j = n;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && a[i-1] === b[j-1]) {
+      ops.push({ type: 'same', val: a[i-1] }); i--; j--;
+    } else if (j > 0 && (i === 0 || dp[idx(i,j-1)] >= dp[idx(i-1,j)])) {
+      ops.push({ type: 'add', val: b[j-1] }); j--;
+    } else {
+      ops.push({ type: 'remove', val: a[i-1] }); i--;
+    }
+  }
+  return ops.reverse();
+}
+
+window.toggleDiff = function() {
+  S.diffShown = !S.diffShown;
+  D.diffPanel.hidden = !S.diffShown;
+  D.diffToggleBtn.textContent = S.diffShown ? 'Hide Diff View' : 'Show Diff View';
+};
+
+// ── Analysis ───────────────────────────────────────────────────────────────
+
+function buildAnalysisBody(sysA, sysB, userMsg, rA, rB, mode, tagsA, tagsB) {
+  const criteria = MODE_CRITERIA[mode] || MODE_CRITERIA.auto;
+  const tagBlock = tags => tags.length
+    ? tags.map(t => `  • ${t}: ${TAG_HINTS[t] || t}`).join('\n')
+    : '  (no techniques tagged)';
+  const noTempA = MODEL_INFO[S.modelA]?.noTemp;
+  const noTempB = MODEL_INFO[S.modelB]?.noTemp;
+
+  const prompt = `You are an expert prompt engineer and response evaluator.
+
+Two AI responses were generated from the same user message using different system prompts. Evaluate which prompt strategy was more effective.
+
+---
+USER MESSAGE:
+${userMsg}
+
+---
+SYSTEM PROMPT A — Model: ${MODEL_INFO[S.modelA]?.label || S.modelA}${noTempA ? '' : `, temp ${fmtTemp(S.tempA)}`}
+Techniques used:
+${tagBlock(tagsA)}
+
+${sysA || '(no system prompt)'}
+
+RESPONSE A — ${rA.wordCount} words, ${rA.outputTokens} output tokens, ${rA.responseTimeMs}ms:
+${rA.text}
+
+---
+SYSTEM PROMPT B — Model: ${MODEL_INFO[S.modelB]?.label || S.modelB}${noTempB ? '' : `, temp ${fmtTemp(S.tempB)}`}
+Techniques used:
+${tagBlock(tagsB)}
+
+${sysB || '(no system prompt)'}
+
+RESPONSE B — ${rB.wordCount} words, ${rB.outputTokens} output tokens, ${rB.responseTimeMs}ms:
+${rB.text}
+
+---
+EVALUATION CRITERIA:
+${criteria}
+
+---
+Respond in this exact structure:
+
+**Winner:** A or B (or Tie)
+
+**Why ${modeName(mode)} favored the winner:** 2–3 direct sentences on the key differentiator.
+
+**Prompt A strengths:**
+- [point]
+- [point]
+
+**Prompt B strengths:**
+- [point]
+- [point]
+
+**Takeaway:** One actionable sentence on which technique/approach to use and why.
+
+Be direct. No hedging.`;
+
+  // Pick highest-tier model; fall back safely if required key is missing
+  const infoA        = MODEL_INFO[S.modelA], infoB = MODEL_INFO[S.modelB];
+  const preferred    = (infoA?.costIn >= infoB?.costIn) ? S.modelA : S.modelB;
+  const prefProvider = getProvider(preferred);
+  const analysisModel = (prefProvider === 'openai' && !S.oaiKey)
+    ? 'claude-sonnet-4-6'
+    : (prefProvider === 'anthropic' && !S.antKey)
+    ? (S.oaiKey ? (infoA?.costIn >= infoB?.costIn ? S.modelB : S.modelA) : 'claude-sonnet-4-6')
+    : preferred;
+  const analysisTok = MODEL_INFO[analysisModel]?.noTemp ? 1200 : 600; // o1-mini needs more budget for reasoning
+  return buildBody(null, prompt, analysisTok, analysisModel || 'claude-sonnet-4-6', 1.0);
+}
+
+function mdToHtml(text) {
+  return escHtml(text)
+    // **bold**
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    // *italic*
+    .replace(/\*([^*\n]+?)\*/g, '<em>$1</em>')
+    // Headings: lines starting with ##
+    .replace(/^### (.+)$/gm, '<h4>$1</h4>')
+    .replace(/^## (.+)$/gm,  '<h3>$1</h3>')
+    // Bullet list items: lines starting with - or •
+    .replace(/^[-•] (.+)$/gm, '<li>$1</li>')
+    // Wrap consecutive <li> in a single <ul>
+    .replace(/(<li>.*?<\/li>(?:\n<li>.*?<\/li>)*)/g, '<ul>$1</ul>')
+    // Double newline → paragraph break
+    .replace(/\n\n/g, '</p><p>')
+    // Single newline → <br>
+    .replace(/\n/g, '<br>')
+    // Wrap in paragraph
+    .replace(/^(.+)$/, '<p>$1</p>');
+}
+
+function renderAnalysis(r, mode) {
+  if (r.error) {
+    setStatus('analysis', 'err', 'Error');
+    D.analysisBody.textContent = r.msg;
+    D.analysisBody.className = 'analysis-text err-state';
+    return;
+  }
+  setStatus('analysis', 'ok', 'Done');
+  D.analysisBody.innerHTML = mdToHtml(r.text);
+  D.analysisBody.className = 'analysis-text';
+
+  if (r.inputTokens) {
+    D.analysisStats.innerHTML = `
+      <span class="chip">${fmtTime(r.responseTimeMs)}</span>
+      <span class="chip">↑ ${r.inputTokens} in</span>
+      <span class="chip">↓ ${r.outputTokens} out</span>
+    `;
+  }
+}
+
+// ── Status badges ──────────────────────────────────────────────────────────
+
+function setStatus(slot, cls, label) {
+  const el = slot === 'a' ? D.statusA : slot === 'b' ? D.statusB : D.statusAnalysis;
+  el.className = 'sbadge ' + cls;
+  el.textContent = label;
+}
+
+// ── Build record ───────────────────────────────────────────────────────────
+
+function buildRecord(userMsg, sysA, sysB, rA, rB, mode, tagsA, tagsB) {
+  return {
+    id: 'cmp_' + Date.now(),
+    timestamp: new Date().toISOString(),
+    modelA: S.modelA, tempA: S.tempA, maxTokA: S.maxTokA,
+    modelB: S.modelB, tempB: S.tempB, maxTokB: S.maxTokB,
+    analysisMode: mode,
+    userMessage: userMsg,
+    systemPromptA: sysA, tagsA,
+    systemPromptB: sysB, tagsB,
+    responseA: rA.error ? { error: true, msg: rA.msg } : {
+      text: rA.text, inputTokens: rA.inputTokens, outputTokens: rA.outputTokens,
+      wordCount: rA.wordCount, responseTimeMs: rA.responseTimeMs
+    },
+    responseB: rB.error ? { error: true, msg: rB.msg } : {
+      text: rB.text, inputTokens: rB.inputTokens, outputTokens: rB.outputTokens,
+      wordCount: rB.wordCount, responseTimeMs: rB.responseTimeMs
+    }
+  };
+}
+
+// ── History ────────────────────────────────────────────────────────────────
+
+function saveHistory(rec) {
+  S.history.unshift(rec);
+  if (S.history.length > MAX_HIST) S.history = S.history.slice(0, MAX_HIST);
+  try { localStorage.setItem(HIST_STORE, JSON.stringify(S.history)); } catch(_) {}
+}
+
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem(HIST_STORE);
+    if (raw) S.history = JSON.parse(raw);
+  } catch(_) {}
+}
+
+function clearHistory() {
+  if (!confirm('Clear all history?')) return;
+  S.history = [];
+  try { localStorage.removeItem(HIST_STORE); } catch(_) {}
+  renderHistory();
+}
+
+function renderHistory() {
+  if (!S.history.length) {
+    D.histList.innerHTML = '<span class="hist-empty">No comparisons yet.</span>';
+    return;
+  }
+  D.histList.innerHTML = S.history.map((rec, i) => {
+    const short = rec.userMessage.length > 72 ? rec.userMessage.slice(0, 72) + '…' : rec.userMessage;
+    const time = new Date(rec.timestamp).toLocaleString(undefined, {
+      month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+    });
+    return `<div class="hist-card">
+      <span class="hist-msg mono" title="${escHtml(rec.userMessage)}">${escHtml(short)}</span>
+      <div class="hist-meta">
+        <span class="hist-time">${time}</span>
+        <span class="sbadge idle">${modeName(rec.analysisMode)}</span>
+        ${rec.modelA === rec.modelB
+          ? `<span class="sbadge idle">${MODEL_INFO[rec.modelA]?.label || rec.modelA?.split('-')[1] || ''}</span>`
+          : `<span class="sbadge idle" style="color:var(--a)">${MODEL_INFO[rec.modelA]?.label || 'A'}</span><span class="sbadge idle" style="color:var(--b)">${MODEL_INFO[rec.modelB]?.label || 'B'}</span>`
+        }
+      </div>
+      <div class="hist-actions">
+        <button class="btn btn-ghost btn-xs hload" data-i="${i}">Load</button>
+        <button class="btn btn-ghost btn-xs hexp"  data-i="${i}">Export</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  D.histList.querySelectorAll('.hload').forEach(b => b.addEventListener('click', () => loadHistEntry(S.history[+b.dataset.i])));
+  D.histList.querySelectorAll('.hexp').forEach(b  => b.addEventListener('click', () => exportRecord(S.history[+b.dataset.i])));
+}
+
+function loadHistEntry(rec) {
+  // Backward compat: old records stored model/temperature/maxTokens as single values
+  if (!rec.modelA && rec.model) {
+    rec.modelA = rec.modelB = rec.model;
+    rec.tempA  = rec.tempB  = rec.temperature ?? 1.0;
+    rec.maxTokA = rec.maxTokB = rec.maxTokens ?? 1024;
+  }
+
+  D.userMsg.value      = rec.userMessage;
+  D.systemA.value      = rec.systemPromptA || '';
+  D.systemB.value      = rec.systemPromptB || '';
+  D.analysisMode.value = rec.analysisMode;
+
+  // Restore pane A
+  if (rec.modelA && MODEL_INFO[rec.modelA]) {
+    D.modelA.value = rec.modelA; S.modelA = rec.modelA;
+    D.modelCostA.textContent = MODEL_INFO[rec.modelA].badge;
+  }
+  if (rec.tempA !== undefined) {
+    S.tempA = rec.tempA; D.tempSliderA.value = rec.tempA;
+    D.tempDisplayA.textContent = fmtTemp(rec.tempA);
+  }
+  if (rec.maxTokA) {
+    S.maxTokA = rec.maxTokA; D.maxTokA.value = rec.maxTokA;
+    D.maxTokShared.value = rec.maxTokA;
+  }
+
+  // Restore pane B
+  if (rec.modelB && MODEL_INFO[rec.modelB]) {
+    D.modelB.value = rec.modelB; S.modelB = rec.modelB;
+    D.modelCostB.textContent = MODEL_INFO[rec.modelB].badge;
+  }
+  if (rec.tempB !== undefined) {
+    S.tempB = rec.tempB; D.tempSliderB.value = rec.tempB;
+    D.tempDisplayB.textContent = fmtTemp(rec.tempB);
+  }
+  if (rec.maxTokB) { D.maxTokB.value = rec.maxTokB; S.maxTokB = rec.maxTokB; }
+
+  updateTokenEst('a'); updateTokenEst('b');
+
+  // Restore full responses from history record
+  if (rec.responseA && rec.responseB) {
+    D.resultsWrap.hidden = false;
+    S.resultA = { ...rec.responseA, rawReq: null, rawUsage: null };
+    S.resultB = { ...rec.responseB, rawReq: null, rawUsage: null };
+    resetResultsUI(rec.analysisMode || 'auto');
+    renderResponse('a', S.resultA);
+    renderResponse('b', S.resultB);
+    updateCostStrip(S.resultA, S.resultB);
+    if (!rec.responseA.error && !rec.responseB.error) {
+      renderVerbosity(S.resultA, S.resultB);
+      renderDiff(rec.responseA.text, rec.responseB.text);
+    }
+    S.lastResult = rec;
+    D.exportBtn.disabled = false;
+    D.exportMdBtn.disabled = false;
+  }
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── Copy ───────────────────────────────────────────────────────────────────
+
+window.copySlot = function(slot) {
+  const r = slot === 'a' ? S.resultA : S.resultB;
+  if (!r || r.error) return;
+  navigator.clipboard.writeText(r.text).then(() => {
+    const btn = slot === 'a' ? g('copy-a') : g('copy-b');
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1800);
+  });
+};
+
+// ── Export ─────────────────────────────────────────────────────────────────
+
+function exportJSON() {
+  if (!S.lastResult) return;
+  exportRecord(S.lastResult);
+}
+
+function exportRecord(rec) {
+  const payload = { exportVersion: '1.0', exportedAt: new Date().toISOString(), tool: 'Prompt Comparator', comparison: rec };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = `comparison-${rec.id}.json`; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportMarkdown() {
+  const rec = S.lastResult;
+  if (!rec) return;
+  const rA = rec.responseA, rB = rec.responseB;
+  const modelLabelA = MODEL_INFO[rec.modelA]?.label || rec.modelA || 'A';
+  const modelLabelB = MODEL_INFO[rec.modelB]?.label || rec.modelB || 'B';
+  const lines = [
+    `# Prompt Comparison Report`,
+    ``,
+    `**Date:** ${new Date(rec.timestamp).toLocaleString()}  `,
+    `**Analysis mode:** ${modeName(rec.analysisMode)}`,
+    ``,
+    `---`,
+    ``,
+    `## User Message`,
+    ``,
+    `> ${rec.userMessage.replace(/\n/g, '\n> ')}`,
+    ``,
+    `---`,
+    ``,
+    `## System Prompt A · ${modelLabelA}`,
+    ``,
+    `**Techniques:** ${rec.tagsA?.join(', ') || 'none'}`,
+    ``,
+    '```',
+    rec.systemPromptA || '(empty)',
+    '```',
+    ``,
+    `### Response A`,
+    ``,
+    rA?.error ? `*Error: ${rA.msg}*` : (rA?.text || ''),
+    ``,
+    (!rA?.error && rA?.wordCount) ? `*${rA.wordCount} words · ${rA.outputTokens} tokens out · ${fmtTime(rA.responseTimeMs)}*` : '',
+    ``,
+    `---`,
+    ``,
+    `## System Prompt B · ${modelLabelB}`,
+    ``,
+    `**Techniques:** ${rec.tagsB?.join(', ') || 'none'}`,
+    ``,
+    '```',
+    rec.systemPromptB || '(empty)',
+    '```',
+    ``,
+    `### Response B`,
+    ``,
+    rB?.error ? `*Error: ${rB.msg}*` : (rB?.text || ''),
+    ``,
+    (!rB?.error && rB?.wordCount) ? `*${rB.wordCount} words · ${rB.outputTokens} tokens out · ${fmtTime(rB.responseTimeMs)}*` : '',
+    ``,
+    `---`,
+    ``,
+    `*Generated by PromptEval*`
+  ].join('\n');
+  const blob = new Blob([lines], { type: 'text/markdown' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = `comparison-${rec.id}.md`; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+function fmtTime(ms) {
+  return ms >= 1000 ? (ms/1000).toFixed(1) + 's' : ms + 'ms';
+}
+
+function fmtTemp(v) {
+  const s = v.toFixed(2);
+  return s === '1.00' ? '1.0' : s.replace(/0$/, '');
+}
+
+function modeName(m) {
+  return { auto: 'Auto', tone: 'Tone & Clarity', length: 'Length & Structure', accuracy: 'Accuracy' }[m] || m;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ── Start ──────────────────────────────────────────────────────────────────
+
+document.addEventListener('DOMContentLoaded', init);
+
+})();
+</script>
+</body>
+</html>
